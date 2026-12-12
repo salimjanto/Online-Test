@@ -1,0 +1,109 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Branding, Exam, Question, QuestionType } from "./types";
+
+const BRAND_KEY = "otp_branding_v1";
+const EXAM_KEY = "otp_exams_v1";
+const defaultBrand: Branding = { schoolName: "Nama Sekolah Anda", appName: "Online Test Pro", logo: "", accent: "#2457a6" };
+const sample: Exam[] = [{
+  id: "demo-leadership", title: "Ujian Kepemimpinan", description: "Contoh ujian untuk demonstrasi sistem.", duration: 30,
+  published: true, createdAt: new Date().toISOString(), attempts: 12,
+  questions: [
+    { id: "q1", type: "multiple_choice", text: "Apa inti kepemimpinan yang melayani?", options: ["Mencari kekuasaan", "Mengutamakan kebutuhan orang yang dipimpin", "Menghindari tanggung jawab", "Mengendalikan semua keputusan"], answer: "Mengutamakan kebutuhan orang yang dipimpin", points: 10, explanation: "Kepemimpinan yang melayani berfokus pada pertumbuhan dan kebutuhan orang lain." },
+    { id: "q2", type: "true_false", text: "Integritas berarti keselarasan antara perkataan dan tindakan.", options: ["Benar", "Salah"], answer: "Benar", points: 10 }
+  ]
+}];
+const uid = () => Math.random().toString(36).slice(2, 10);
+const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback; } catch { return fallback; } };
+
+export default function App() {
+  const [brand, setBrand] = useState<Branding>(() => read(BRAND_KEY, defaultBrand));
+  const [exams, setExams] = useState<Exam[]>(() => read(EXAM_KEY, sample));
+  const [page, setPage] = useState<"dashboard" | "exams" | "branding" | "results" | "settings">("dashboard");
+  const [activeExam, setActiveExam] = useState<Exam | null>(null);
+  const [editing, setEditing] = useState<Exam | null>(null);
+  const [notice, setNotice] = useState("");
+  const logoInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); document.title = brand.appName; }, [brand]);
+  useEffect(() => { localStorage.setItem(EXAM_KEY, JSON.stringify(exams)); }, [exams]);
+  const totalQuestions = useMemo(() => exams.reduce((n, e) => n + e.questions.length, 0), [exams]);
+  const saveExam = (exam: Exam) => {
+    setExams(old => old.some(e => e.id === exam.id) ? old.map(e => e.id === exam.id ? exam : e) : [exam, ...old]);
+    setEditing(null); setNotice("Ujian berhasil disimpan pada perangkat ini.");
+  };
+  const newExam = () => setEditing({ id: uid(), title: "Ujian Baru", description: "", duration: 60, published: false, createdAt: new Date().toISOString(), attempts: 0, questions: [] });
+  const updateBrand = (patch: Partial<Branding>) => setBrand(old => ({ ...old, ...patch }));
+  const uploadLogo = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setNotice("File harus berupa gambar."); return; }
+    if (file.size > 2 * 1024 * 1024) { setNotice("Ukuran logo maksimal 2 MB."); return; }
+    const reader = new FileReader(); reader.onload = () => updateBrand({ logo: String(reader.result) }); reader.readAsDataURL(file);
+  };
+  const startStudentView = (exam: Exam) => { setActiveExam(exam); setPage("results"); };
+
+  return <div className="app" style={{ "--accent": brand.accent } as React.CSSProperties}>
+    <aside className="sidebar">
+      <div className="identity">
+        {brand.logo ? <img className="school-logo" src={brand.logo} alt="Logo sekolah" /> : <div className="logo-placeholder">OT</div>}
+        <div><strong>{brand.appName}</strong><small>{brand.schoolName}</small></div>
+      </div>
+      <div className="nav-label">MENU UTAMA</div>
+      <button className={page === "dashboard" ? "nav active" : "nav"} onClick={() => { setPage("dashboard"); setEditing(null); setActiveExam(null); }}>▦ <span>Dashboard</span></button>
+      <button className={page === "exams" ? "nav active" : "nav"} onClick={() => { setPage("exams"); setEditing(null); }}>▤ <span>Manajemen Ujian</span></button>
+      <button className={page === "results" ? "nav active" : "nav"} onClick={() => { setPage("results"); setActiveExam(null); }}>▥ <span>Hasil & Analitik</span></button>
+      <div className="nav-label">KUSTOMISASI</div>
+      <button className={page === "branding" ? "nav active" : "nav"} onClick={() => setPage("branding")}>✧ <span>Identitas Sekolah</span></button>
+      <button className={page === "settings" ? "nav active" : "nav"} onClick={() => setPage("settings")}>⚙ <span>Pengaturan</span></button>
+      <div className="sidebar-bottom"><span className="pro-pill">PRO EDITION</span><small>Self-hosted edition</small><small>Build 1.0.0</small></div>
+    </aside>
+    <main className="main">
+      <header className="topbar"><div><span className="breadcrumb">Online Test / </span><strong>{pageTitle(page, editing)}</strong></div><div className="top-actions"><span className="status-dot"/> Mode administrator <div className="avatar">A</div></div></header>
+      <div className="content">
+        {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")}>×</button></div>}
+        {editing ? <ExamEditor exam={editing} onSave={saveExam} onCancel={() => setEditing(null)} /> :
+        page === "branding" ? <section className="panel narrow"><div className="panel-head"><div><h2>Identitas Sekolah</h2><p>Atur nama aplikasi dan identitas visual sekolah.</p></div><span className="pro-pill">PRO</span></div>
+          <label>Nama sekolah<input value={brand.schoolName} onChange={e => updateBrand({ schoolName: e.target.value })} placeholder="Contoh: SMA Nusantara" /></label>
+          <label>Nama aplikasi<input value={brand.appName} onChange={e => updateBrand({ appName: e.target.value })} /></label>
+          <label>Warna utama<div className="color-row"><input type="color" value={brand.accent} onChange={e => updateBrand({ accent: e.target.value })}/><code>{brand.accent}</code></div></label>
+          <label>Logo sekolah</label><div className="logo-upload">{brand.logo ? <img src={brand.logo} alt="Logo saat ini"/> : <div className="logo-placeholder large">LOGO</div>}<div><button className="secondary" onClick={() => logoInput.current?.click()}>Pilih gambar</button><button className="text-button" onClick={() => updateBrand({ logo: "" })}>Hapus logo</button><small>PNG, JPG, SVG. Maksimal 2 MB.</small></div></div>
+          <input ref={logoInput} hidden type="file" accept="image/*" onChange={e => uploadLogo(e.target.files?.[0])}/>
+          <p className="hint">Perubahan tersimpan otomatis pada browser ini. Penyimpanan lintas perangkat memerlukan konfigurasi server dan database.</p>
+        </section> :
+        page === "exams" ? <><div className="page-heading"><div><h1>Manajemen Ujian</h1><p>Buat, edit, dan publikasikan ujian sekolah.</p></div><button className="primary" onClick={newExam}>＋ Buat Ujian</button></div><ExamTable exams={exams} onEdit={setEditing} onPreview={startStudentView} onToggle={exam => setExams(old => old.map(e => e.id === exam.id ? {...e, published: !e.published} : e))}/></> :
+        page === "results" ? <section className="panel"><div className="panel-head"><div><h2>{activeExam ? activeExam.title : "Hasil & Analitik"}</h2><p>{activeExam ? "Pratinjau informasi ujian. Data peserta membutuhkan backend." : "Ringkasan performa ujian."}</p></div>{activeExam && <button className="secondary" onClick={() => setActiveExam(null)}>Kembali</button>}</div><div className="empty-state"><div className="empty-icon">▥</div><h3>Belum ada data hasil tersinkronisasi</h3><p>Aktifkan database untuk merekam jawaban peserta lintas perangkat dan menampilkan analitik kelas.</p></div></section> :
+        page === "settings" ? <section className="panel narrow"><h2>Pengaturan Sistem</h2><p>Versi mandiri Online Test Pro.</p><div className="setting-row"><div><strong>Status lisensi</strong><small>Fitur Pro tersedia pada edisi self-hosted ini.</small></div><span className="pro-pill">AKTIF</span></div><div className="setting-row"><div><strong>Penyimpanan</strong><small>Mode demo menggunakan penyimpanan browser.</small></div><span className="soft-pill">LOCAL</span></div><div className="setting-row"><div><strong>Integrasi eksternal</strong><small>Google OAuth, database, dan AI perlu kredensial deployment.</small></div><span className="soft-pill">SETUP</span></div></section> :
+        <><div className="welcome"><div><span className="eyebrow">SCHOOL EXAMINATION PLATFORM</span><h1>Selamat datang di {brand.appName}</h1><p>Kelola ujian, pantau hasil, dan sesuaikan identitas sekolah dari satu dashboard.</p></div><div className="welcome-mark">{brand.logo ? <img src={brand.logo} alt=""/> : "✦"}</div></div>
+          <div className="stats"><Stat label="Total Ujian" value={exams.length} icon="▤"/><Stat label="Total Soal" value={totalQuestions} icon="☷"/><Stat label="Ujian Dipublikasikan" value={exams.filter(e => e.published).length} icon="↗"/><Stat label="Total Percobaan" value={exams.reduce((n,e) => n + e.attempts, 0)} icon="♧"/></div>
+          <div className="section-title"><div><h2>Ujian Terbaru</h2><p>Daftar ujian yang dikelola sekolah.</p></div><button className="text-button" onClick={() => setPage("exams")}>Lihat semua →</button></div>
+          <ExamTable exams={exams.slice(0,4)} onEdit={setEditing} onPreview={startStudentView} onToggle={exam => setExams(old => old.map(e => e.id === exam.id ? {...e, published: !e.published} : e))}/>
+          <div className="tip"><strong>✦ Kelola identitas sekolah</strong><span>Tambahkan logo dan nama sekolah agar tampil pada dashboard ujian.</span><button onClick={() => setPage("branding")}>Atur sekarang →</button></div>
+        </>}
+      </div>
+    </main>
+  </div>;
+}
+function pageTitle(page: string, editing: Exam | null) { return editing ? "Editor Ujian" : ({dashboard:"Dashboard",exams:"Manajemen Ujian",branding:"Identitas Sekolah",results:"Hasil & Analitik",settings:"Pengaturan"} as Record<string,string>)[page] || "Dashboard"; }
+function Stat({label,value,icon}:{label:string;value:number;icon:string}) { return <div className="stat-card"><span className="stat-icon">{icon}</span><div><small>{label}</small><strong>{value}</strong></div></div>; }
+function ExamTable({exams,onEdit,onPreview,onToggle}:{exams:Exam[];onEdit:(e:Exam)=>void;onPreview:(e:Exam)=>void;onToggle:(e:Exam)=>void}) {
+  if (!exams.length) return <div className="panel empty-state"><h3>Belum ada ujian</h3><p>Buat ujian pertama untuk memulai.</p></div>;
+  return <div className="panel table-wrap"><table><thead><tr><th>Nama Ujian</th><th>Jumlah Soal</th><th>Durasi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{exams.map(e=><tr key={e.id}><td><strong>{e.title}</strong><small>{e.description || "Tanpa deskripsi"}</small></td><td>{e.questions.length} soal</td><td>{e.duration} menit</td><td><span className={e.published?"published":"draft"}>{e.published?"Dipublikasikan":"Draft"}</span></td><td><div className="actions"><button className="small-button" onClick={()=>onEdit(e)}>Edit</button><button className="small-button" onClick={()=>onPreview(e)}>Preview</button><button className="small-button" onClick={()=>onToggle(e)}>{e.published?"Nonaktifkan":"Publikasikan"}</button></div></td></tr>)}</tbody></table></div>;
+}
+function ExamEditor({exam,onSave,onCancel}:{exam:Exam;onSave:(e:Exam)=>void;onCancel:()=>void}) {
+  const [draft,setDraft] = useState<Exam>(exam);
+  const patch = (p:Partial<Exam>) => setDraft(d=>({...d,...p}));
+  const addQuestion = () => patch({questions:[...draft.questions,{id:uid(),type:"multiple_choice",text:"Pertanyaan baru",options:["Pilihan A","Pilihan B","Pilihan C","Pilihan D"],answer:"Pilihan A",points:10}]});
+  const updateQuestion = (id:string,p:Partial<Question>) => patch({questions:draft.questions.map(q=>q.id===id?{...q,...p}:q)});
+  return <section className="panel editor"><div className="panel-head"><div><h2>{exam.title}</h2><p>Atur detail ujian dan susun pertanyaan.</p></div><button className="secondary" onClick={onCancel}>Tutup</button></div>
+    <div className="form-grid"><label>Nama ujian<input value={draft.title} onChange={e=>patch({title:e.target.value})}/></label><label>Durasi (menit)<input type="number" min="1" value={draft.duration} onChange={e=>patch({duration:Number(e.target.value)})}/></label></div>
+    <label>Deskripsi<textarea value={draft.description} onChange={e=>patch({description:e.target.value})}/></label>
+    <div className="section-title"><div><h3>Daftar Pertanyaan ({draft.questions.length})</h3><p>Gunakan format pertanyaan yang sesuai.</p></div><button className="secondary" onClick={addQuestion}>＋ Tambah Soal</button></div>
+    {draft.questions.map((q,i)=><div className="question-card" key={q.id}><div className="question-top"><strong>Soal {i+1}</strong><button className="text-button danger" onClick={()=>patch({questions:draft.questions.filter(x=>x.id!==q.id)})}>Hapus</button></div>
+      <label>Pertanyaan<textarea value={q.text} onChange={e=>updateQuestion(q.id,{text:e.target.value})}/></label>
+      <div className="form-grid"><label>Tipe soal<select value={q.type} onChange={e=>updateQuestion(q.id,{type:e.target.value as QuestionType, options:e.target.value==="true_false"?["Benar","Salah"]:q.options})}><option value="multiple_choice">Pilihan ganda</option><option value="multiple_select">Pilihan ganda kompleks</option><option value="true_false">Benar / Salah</option><option value="short_answer">Jawaban singkat</option><option value="numeric">Numerik</option><option value="essay">Uraian</option></select></label><label>Bobot nilai<input type="number" min="1" max="100" value={q.points} onChange={e=>updateQuestion(q.id,{points:Number(e.target.value)})}/></label></div>
+      {(q.type==="multiple_choice"||q.type==="multiple_select"||q.type==="true_false")&&<><label>Pilihan jawaban (satu per baris)<textarea value={q.options.join("\n")} onChange={e=>updateQuestion(q.id,{options:e.target.value.split("\n"),answer:q.type==="multiple_select"?[]:""})}/></label><label>Kunci jawaban<input value={Array.isArray(q.answer)?q.answer.join(", "):q.answer} onChange={e=>updateQuestion(q.id,{answer:q.type==="multiple_select"?e.target.value.split(",").map(x=>x.trim()):e.target.value})}/></label></>}
+      {(q.type==="short_answer"||q.type==="numeric")&&<label>Kunci jawaban<input value={String(q.answer)} onChange={e=>updateQuestion(q.id,{answer:e.target.value})}/></label>}
+      <label>Pembahasan (opsional)<textarea value={q.explanation||""} onChange={e=>updateQuestion(q.id,{explanation:e.target.value})}/></label>
+    </div>)}
+    <div className="editor-footer"><button className="secondary" onClick={onCancel}>Batal</button><button className="primary" onClick={()=>onSave(draft)}>Simpan Ujian</button></div>
+  </section>;
+}
