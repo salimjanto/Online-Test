@@ -1,4 +1,4 @@
-export type QuestionType = "multiple_choice" | "multiple_select" | "true_false" | "short_answer" | "numeric" | "essay";
+export type QuestionType = "multiple_choice" | "multiple_select" | "true_false" | "short_answer" | "numeric" | "essay" | "fill_blank" | "matching" | "ordering";
 export interface Question {
   id: string;
   type: QuestionType;
