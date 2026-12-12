@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "build": "tsc -b && npm run check:api && vite build",
+    "preview": "vite preview",
+    "check:api": "tsc --noEmit -p tsconfig.api.json"
   },
   "dependencies": {
     "react": "^19.0.0",
@@ -22,6 +23,7 @@
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
     "@vercel/node": "^5.1.6",
-    "@types/pg": "^8.11.11"
+    "@types/pg": "^8.11.11",
+    "@types/node": "^22.10.2"
   }
 }
