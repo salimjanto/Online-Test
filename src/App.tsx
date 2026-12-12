@@ -69,7 +69,7 @@ function AdminApp() {
     setEditing(null);setNotice("Ujian tersimpan pada database sekolah.");
   };
   const togglePublished=async(exam:Exam)=>{
-    const response=await fetch("/api/exams/"+exam.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({published:!exam.published,title:exam.title,duration:exam.duration,description:exam.description,questions:exam.questions})});
+    const response=await fetch("/api/exams/"+exam.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({published:!exam.published})});
     if(!response.ok){setNotice("Gagal memperbarui status publikasi.");return;}
     const list=await fetch("/api/exams").then(r=>r.json());setExams((list.exams||[]).map((e:any)=>({...e,attempts:Number(e.attempts||0)})));
   };
