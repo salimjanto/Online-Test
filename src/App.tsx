@@ -70,7 +70,8 @@ export default function App() {
           <p className="hint">Perubahan tersimpan otomatis pada browser ini. Penyimpanan lintas perangkat memerlukan konfigurasi server dan database.</p>
         </section> :
         page === "exams" ? <><div className="page-heading"><div><h1>Manajemen Ujian</h1><p>Buat, edit, dan publikasikan ujian sekolah.</p></div><button className="primary" onClick={newExam}>＋ Buat Ujian</button></div><ExamTable exams={exams} onEdit={setEditing} onPreview={startStudentView} onToggle={exam => setExams(old => old.map(e => e.id === exam.id ? {...e, published: !e.published} : e))}/></> :
-        page === "results" ? <section className="panel"><div className="panel-head"><div><h2>{activeExam ? activeExam.title : "Hasil & Analitik"}</h2><p>{activeExam ? "Pratinjau informasi ujian. Data peserta membutuhkan backend." : "Ringkasan performa ujian."}</p></div>{activeExam && <button className="secondary" onClick={() => setActiveExam(null)}>Kembali</button>}</div><div className="empty-state"><div className="empty-icon">▥</div><h3>Belum ada data hasil tersinkronisasi</h3><p>Aktifkan database untuk merekam jawaban peserta lintas perangkat dan menampilkan analitik kelas.</p></div></section> :
+        page === "take" && activeExam ? <TakeExam exam={activeExam} onCancel={() => { setActiveExam(null); setPage("exams"); }} onSubmit={submission => { setSubmissions(old => [submission, ...old]); setNotice("Jawaban peserta berhasil disimpan pada perangkat ini."); setActiveExam(null); setPage("results"); }} /> :
+        page === "results" ? <section className="panel"><div className="panel-head"><div><h2>Hasil & Analitik</h2><p>Rekap pengumpulan yang tersimpan pada browser ini.</p></div></div>{submissions.length ? <div className="table-wrap"><table><thead><tr><th>Nama peserta</th><th>Ujian</th><th>Nilai</th><th>Waktu pengumpulan</th></tr></thead><tbody>{submissions.map(s=><tr key={s.id}><td><strong>{s.student}</strong></td><td>{exams.find(e=>e.id===s.examId)?.title || "Ujian dihapus"}</td><td><strong>{s.score}%</strong></td><td>{new Date(s.submittedAt).toLocaleString("id-ID")}</td></tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon">▥</div><h3>Belum ada hasil ujian</h3><p>Gunakan tombol Preview pada daftar ujian untuk mencoba alur peserta dan merekam pengumpulan.</p></div>}</section> :
         page === "settings" ? <section className="panel narrow"><h2>Pengaturan Sistem</h2><p>Versi mandiri Online Test Pro.</p><div className="setting-row"><div><strong>Status lisensi</strong><small>Fitur Pro tersedia pada edisi self-hosted ini.</small></div><span className="pro-pill">AKTIF</span></div><div className="setting-row"><div><strong>Penyimpanan</strong><small>Mode demo menggunakan penyimpanan browser.</small></div><span className="soft-pill">LOCAL</span></div><div className="setting-row"><div><strong>Integrasi eksternal</strong><small>Google OAuth, database, dan AI perlu kredensial deployment.</small></div><span className="soft-pill">SETUP</span></div></section> :
         <><div className="welcome"><div><span className="eyebrow">SCHOOL EXAMINATION PLATFORM</span><h1>Selamat datang di {brand.appName}</h1><p>Kelola ujian, pantau hasil, dan sesuaikan identitas sekolah dari satu dashboard.</p></div><div className="welcome-mark">{brand.logo ? <img src={brand.logo} alt=""/> : "✦"}</div></div>
           <div className="stats"><Stat label="Total Ujian" value={exams.length} icon="▤"/><Stat label="Total Soal" value={totalQuestions} icon="☷"/><Stat label="Ujian Dipublikasikan" value={exams.filter(e => e.published).length} icon="↗"/><Stat label="Total Percobaan" value={exams.reduce((n,e) => n + e.attempts, 0)} icon="♧"/></div>
@@ -105,5 +106,50 @@ function ExamEditor({exam,onSave,onCancel}:{exam:Exam;onSave:(e:Exam)=>void;onCa
       <label>Pembahasan (opsional)<textarea value={q.explanation||""} onChange={e=>updateQuestion(q.id,{explanation:e.target.value})}/></label>
     </div>)}
     <div className="editor-footer"><button className="secondary" onClick={onCancel}>Batal</button><button className="primary" onClick={()=>onSave(draft)}>Simpan Ujian</button></div>
+  </section>;
+}
+function TakeExam({ exam, onCancel, onSubmit }: { exam: Exam; onCancel: () => void; onSubmit: (s: Submission) => void }) {
+  const [student, setStudent] = useState("");
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
+  const setAnswer = (id: string, value: string | string[]) => setAnswers(old => ({ ...old, [id]: value }));
+  const score = () => {
+    const objective = exam.questions.filter(q => q.type !== "essay");
+    const max = objective.reduce((n, q) => n + q.points, 0);
+    const earned = objective.reduce((n, q) => {
+      const given = answers[q.id];
+      const expected = q.answer;
+      const correct = Array.isArray(expected)
+        ? Array.isArray(given) && expected.length === given.length && expected.every(v => given.includes(v))
+        : String(given ?? "").trim().toLowerCase() === String(expected ?? "").trim().toLowerCase();
+      return n + (correct ? q.points : 0);
+    }, 0);
+    return max ? Math.round(earned / max * 100) : 0;
+  };
+  const submit = () => {
+    if (!student.trim()) { alert("Masukkan nama peserta terlebih dahulu."); return; }
+    if (!confirm("Kirim jawaban ujian sekarang?")) return;
+    onSubmit({ id: uid(), examId: exam.id, student: student.trim(), answers, score: score(), submittedAt: new Date().toISOString() });
+  };
+  return <section className="panel editor">
+    <div className="panel-head"><div><span className="eyebrow">MODE PESERTA</span><h2>{exam.title}</h2><p>{exam.duration} menit · {exam.questions.length} soal</p></div><button className="secondary" onClick={onCancel}>Keluar</button></div>
+    <label>Nama lengkap peserta<input value={student} onChange={e => setStudent(e.target.value)} placeholder="Masukkan nama peserta" /></label>
+    {exam.questions.map((q, i) => <div className="question-card" key={q.id}>
+      <div className="question-top"><strong>Soal {i + 1}</strong><span className="soft-pill">{q.points} poin</span></div>
+      <p>{q.text}</p>
+      {(q.type === "multiple_choice" || q.type === "multiple_select" || q.type === "true_false") && q.options.map(option => <label className="student-option" key={option}>
+        <input type={q.type === "multiple_select" ? "checkbox" : "radio"} name={q.id}
+          checked={q.type === "multiple_select" ? Array.isArray(answers[q.id]) && (answers[q.id] as string[]).includes(option) : answers[q.id] === option}
+          onChange={e => {
+            if (q.type === "multiple_select") {
+              const previous = Array.isArray(answers[q.id]) ? answers[q.id] as string[] : [];
+              setAnswer(q.id, e.target.checked ? [...previous, option] : previous.filter(x => x !== option));
+            } else setAnswer(q.id, option);
+          }} />{option}
+      </label>)}
+      {(q.type === "short_answer" || q.type === "numeric") && <input value={String(answers[q.id] ?? "")} onChange={e => setAnswer(q.id, e.target.value)} placeholder="Tulis jawaban" />}
+      {q.type === "essay" && <textarea value={String(answers[q.id] ?? "")} onChange={e => setAnswer(q.id, e.target.value)} placeholder="Tulis jawaban uraian" />}
+    </div>)}
+    <div className="editor-footer"><button className="secondary" onClick={onCancel}>Batal</button><button className="primary" onClick={submit}>Kirim Jawaban</button></div>
+    <p className="hint">Nilai otomatis hanya menghitung soal objektif dan jawaban singkat/numerik. Soal uraian perlu diperiksa guru. Ini mode demo lokal, bukan ujian aman berbasis server.</p>
   </section>;
 }
