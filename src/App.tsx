@@ -91,7 +91,7 @@ function AdminApp() {
   const startStudentView = (exam: Exam) => { setActiveExam(exam); setPage("take"); };
 
   if(!authReady)return <div className="auth-screen">Memeriksa sesi administrator...</div>;
-  if(!authUser)return <div className="auth-screen"><section className="auth-card"><div className="auth-mark">OT</div><span className="eyebrow">ONLINE TEST PRO</span><h1>Masuk ke workspace sekolah</h1><p>Gunakan akun Google yang telah didaftarkan sebagai administrator aplikasi.</p><button className="primary" onClick={()=>window.location.href="/api/auth/google"}>Lanjutkan dengan Google</button><small>Administrator perlu memasukkan email ke ALLOWED_ADMIN_EMAILS pada konfigurasi server.</small></section></div>;
+  if(!authUser)return <div className="auth-screen"><section className="auth-card"><div className="auth-mark">OT</div><span className="eyebrow">ONLINE TEST PRO</span><h1>Masuk ke workspace sekolah</h1><p>Gunakan akun Google yang telah didaftarkan sebagai administrator aplikasi.</p><button className="primary" onClick={()=>window.location.href="/api/auth/google"}>Lanjutkan dengan Google</button><small>Administrator perlu memasukkan email ke ALLOWED_ADMIN_EMAILS pada konfigurasi server.</small>{new URLSearchParams(window.location.search).get("error")&&<p className="auth-error">{new URLSearchParams(window.location.search).get("error")}</p>}</section></div>;
   if(!remoteLoaded)return <div className="auth-screen">Menghubungkan database sekolah...</div>;
   return <div className="app" style={{ "--accent": brand.accent } as React.CSSProperties}>
     <aside className="sidebar">
