@@ -8,7 +8,7 @@ export default function PublicExam({slug}:{slug:string}){
  useEffect(()=>{if(!deadline)return;const tick=()=>setRemaining(Math.max(0,Math.ceil((deadline-Date.now())/1000)));tick();const timer=window.setInterval(tick,1000);return()=>window.clearInterval(timer);},[deadline]);
  const start=async()=>{setError("");const r=await fetch("/api/public/exams/"+encodeURIComponent(slug)+"/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({studentName:name})});const d=await r.json();if(!r.ok){setError(d.error||"Tidak dapat memulai ujian");return;}setAttempt(d.attemptId);setExam(old=>old?{...old,questions:d.questions}:old);setDeadline(new Date(d.deadlineAt).getTime());};
  const submit=async()=>{const r=await fetch("/api/public/attempts/"+encodeURIComponent(attempt)+"/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({answers})});const d=await r.json();if(!r.ok){setError(d.error||"Pengumpulan gagal");return;}setDone(d.message+(d.score===null?"":" Nilai: "+d.score+"%"));setAttempt("");};
- useEffect(()=>{if(attempt&&remaining===0)void submit();},[attempt,remaining]);
+ useEffect(()=>{if(attempt&&deadline>0&&remaining===0&&Date.now()>=deadline)void submit();},[attempt,remaining,deadline]);
  const clock=String(Math.floor(remaining/3600)).padStart(2,"0")+":"+String(Math.floor((remaining%3600)/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
  if(error&&!exam)return <main className="public-shell"><section className="public-card"><h1>Ujian tidak tersedia</h1><p>{error}</p></section></main>;
  if(!exam)return <main className="public-shell"><section className="public-card">Memuat informasi ujian...</section></main>;
