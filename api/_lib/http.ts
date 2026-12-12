@@ -18,13 +18,18 @@ export function cookieMap(req: VercelRequest): Record<string, string> {
     return [decodeURIComponent(v.slice(0, i)), decodeURIComponent(v.slice(i + 1))];
   }));
 }
+function appendCookie(res: VercelResponse, cookie: string) {
+  const current = res.getHeader("Set-Cookie");
+  const previous = Array.isArray(current) ? current.map(String) : current ? [String(current)] : [];
+  res.setHeader("Set-Cookie", [...previous, cookie]);
+}
 export function setCookie(res: VercelResponse, name: string, value: string, maxAge: number, sameSite: "Lax" | "Strict" = "Lax") {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  res.setHeader("Set-Cookie", `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAge}${secure}`);
+  appendCookie(res, `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAge}${secure}`);
 }
 export function clearCookie(res: VercelResponse, name: string) {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  res.setHeader("Set-Cookie", `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  appendCookie(res, `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
 }
 export function bodyObject(req: VercelRequest): Record<string, unknown> {
   if (typeof req.body === "string") { try { return JSON.parse(req.body); } catch { return {}; } }
