@@ -83,3 +83,5 @@ CREATE INDEX IF NOT EXISTS idx_questions_exam ON questions(exam_id, position);
 CREATE INDEX IF NOT EXISTS idx_attempts_exam ON attempts(exam_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_deadline ON attempts(deadline_at);
 CREATE INDEX IF NOT EXISTS idx_responses_attempt ON responses(attempt_id);
+-- Public URLs resolve by slug without exposing a school identifier.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_exams_public_slug ON exams(slug);
