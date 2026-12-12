@@ -8,6 +8,6 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   `SELECT a.id,a.exam_id AS "examId",a.student_name AS student,a.score,
     a.submitted_at AS "submittedAt",a.status,e.title AS "examTitle"
    FROM attempts a JOIN exams e ON e.id=a.exam_id
-   WHERE e.school_id=$1 ORDER BY a.started_at DESC LIMIT 1000`,[user.schoolId]);
+   WHERE e.school_id=$1 AND a.status IN ('submitted','expired') ORDER BY a.started_at DESC LIMIT 1000`,[user.schoolId]);
  return res.status(200).json({results:r.rows});
 }
