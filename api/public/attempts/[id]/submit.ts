@@ -22,17 +22,17 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   const questions=await client.query("SELECT id,type,answer_key,points FROM questions WHERE exam_id=$1",[a.exam_id]);
   let earned=0,total=0;
   for(const q of questions.rows){
-    total+=Number(q.points);
+    if(q.type!=="essay")total+=Number(q.points);
     const answer=(answers as Record<string,unknown>)[q.id]??null;
     let points=0;
     if(answer!==null && q.type!=="essay" && normalize(answer)===normalize(q.answer_key))points=Number(q.points);
     if(!expired && answer!==null)await client.query(
       `INSERT INTO responses(attempt_id,question_id,answer,awarded_points,graded_by)
        VALUES($1,$2,$3,$4,'server') ON CONFLICT(attempt_id,question_id) DO UPDATE SET answer=EXCLUDED.answer,awarded_points=EXCLUDED.awarded_points,updated_at=now()`,
-      [attemptId,q.id,JSON.stringify(answer),points]);
+      [attemptId,q.id,JSON.stringify(answer),q.type==="essay"?null:points]);
     if(!expired)earned+=points;
   }
-  const score=total?Math.round(earned/total*100):0;
+  const score=total?Math.round(earned/total*100):null;
   await client.query("UPDATE attempts SET status=$1,submitted_at=now(),score=$2 WHERE id=$3",[expired?"expired":"submitted",expired?null:score,attemptId]);
   await client.query("COMMIT");
   return res.status(200).json({ok:true,expired,score:expired?null:score,message:expired?"Waktu ujian telah habis.":"Jawaban berhasil dikumpulkan."});
