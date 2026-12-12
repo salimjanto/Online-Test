@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Branding, Exam, Question, QuestionType } from "./types";
+import PublicExam from "./PublicExam";
 
 const BRAND_KEY = "otp_branding_v1";
 const EXAM_KEY = "otp_exams_v1";
@@ -17,7 +18,7 @@ const sample: Exam[] = [{
 const uid = () => Math.random().toString(36).slice(2, 10);
 const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback; } catch { return fallback; } };
 
-export default function App() {
+function AdminApp() {
   const [brand, setBrand] = useState<Branding>(() => read(BRAND_KEY, defaultBrand));
   const [exams, setExams] = useState<Exam[]>(() => read(EXAM_KEY, sample));
   const [submissions, setSubmissions] = useState<Submission[]>(() => read(SUBMISSION_KEY, []));
@@ -25,16 +26,53 @@ export default function App() {
   const [activeExam, setActiveExam] = useState<Exam | null>(null);
   const [editing, setEditing] = useState<Exam | null>(null);
   const [notice, setNotice] = useState("");
+  const [authUser,setAuthUser] = useState<{id:string;email:string;name:string;schoolId:string;role:string}|null>(null);
+  const [authReady,setAuthReady] = useState(false);
+  const [remoteLoaded,setRemoteLoaded] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => { localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); document.title = brand.appName; }, [brand]);
   useEffect(() => { localStorage.setItem(EXAM_KEY, JSON.stringify(exams)); }, [exams]);
   useEffect(() => { localStorage.setItem(SUBMISSION_KEY, JSON.stringify(submissions)); }, [submissions]);
+  useEffect(() => {
+    let live=true;
+    fetch("/api/auth/me").then(async r=>{if(!r.ok)throw new Error("signed out");return r.json();}).then(async d=>{
+      if(!live)return;setAuthUser(d.user);
+      const [examResponse,schoolResponse]=await Promise.all([fetch("/api/exams"),fetch("/api/school")]);
+      if(!examResponse.ok||!schoolResponse.ok)throw new Error("remote load failed");
+      const ed=await examResponse.json(),sd=await schoolResponse.json();
+      if(!live)return;
+      setExams((ed.exams||[]).map((e:any)=>({...e,createdAt:e.createdAt||new Date().toISOString(),attempts:Number(e.attempts||0)})));
+      const school=sd.school;
+      if(school)setBrand({schoolName:school.schoolName,appName:school.appName,logo:school.logo||"",accent:school.accent||"#2457a6"});
+      setRemoteLoaded(true);
+    }).catch(()=>{if(live){setAuthUser(null);setRemoteLoaded(false);}}).finally(()=>{if(live)setAuthReady(true);});
+    return ()=>{live=false;};
+  },[]);
+
   const totalQuestions = useMemo(() => exams.reduce((n, e) => n + e.questions.length, 0), [exams]);
-  const saveExam = (exam: Exam) => {
-    setExams(old => old.some(e => e.id === exam.id) ? old.map(e => e.id === exam.id ? exam : e) : [exam, ...old]);
-    setEditing(null); setNotice("Ujian berhasil disimpan pada perangkat ini.");
+  const saveExam = async (exam: Exam) => {
+    const exists=exams.some(e=>e.id===exam.id);
+    const payload={title:exam.title,description:exam.description,duration:exam.duration,published:exam.published,questions:exam.questions};
+    const response=await fetch(exists?"/api/exams/"+exam.id:"/api/exams",{method:exists?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const data=await response.json();
+    if(!response.ok){setNotice(data.error||"Gagal menyimpan ujian.");return;}
+    const list=await fetch("/api/exams").then(r=>r.json());
+    setExams((list.exams||[]).map((e:any)=>({...e,attempts:Number(e.attempts||0)})));
+    setEditing(null);setNotice("Ujian tersimpan pada database sekolah.");
   };
+  const togglePublished=async(exam:Exam)=>{
+    const response=await fetch("/api/exams/"+exam.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({published:!exam.published,title:exam.title,duration:exam.duration,description:exam.description,questions:exam.questions})});
+    if(!response.ok){setNotice("Gagal memperbarui status publikasi.");return;}
+    const list=await fetch("/api/exams").then(r=>r.json());setExams((list.exams||[]).map((e:any)=>({...e,attempts:Number(e.attempts||0)})));
+  };
+  const deleteRemoteExam=async(exam:Exam)=>{
+    if(!confirm("Hapus ujian ini beserta hasil peserta?"))return;
+    const response=await fetch("/api/exams/"+exam.id,{method:"DELETE"});
+    if(response.ok)setExams(old=>old.filter(e=>e.id!==exam.id));else setNotice("Gagal menghapus ujian.");
+  };
+  const logout=async()=>{await fetch("/api/auth/logout",{method:"POST"});setAuthUser(null);setRemoteLoaded(false);};
+
   const newExam = () => setEditing({ id: uid(), title: "Ujian Baru", description: "", duration: 60, published: false, createdAt: new Date().toISOString(), attempts: 0, questions: [] });
   const updateBrand = (patch: Partial<Branding>) => setBrand(old => ({ ...old, ...patch }));
   const uploadLogo = (file?: File) => {
@@ -45,6 +83,9 @@ export default function App() {
   };
   const startStudentView = (exam: Exam) => { setActiveExam(exam); setPage("take"); };
 
+  if(!authReady)return <div className="auth-screen">Memeriksa sesi administrator...</div>;
+  if(!authUser)return <div className="auth-screen"><section className="auth-card"><div className="auth-mark">OT</div><span className="eyebrow">ONLINE TEST PRO</span><h1>Masuk ke workspace sekolah</h1><p>Gunakan akun Google yang telah didaftarkan sebagai administrator aplikasi.</p><button className="primary" onClick={()=>window.location.href="/api/auth/google"}>Lanjutkan dengan Google</button><small>Administrator perlu memasukkan email ke ALLOWED_ADMIN_EMAILS pada konfigurasi server.</small></section></div>;
+  if(!remoteLoaded)return <div className="auth-screen">Menghubungkan database sekolah...</div>;
   return <div className="app" style={{ "--accent": brand.accent } as React.CSSProperties}>
     <aside className="sidebar">
       <div className="identity">
@@ -61,7 +102,7 @@ export default function App() {
       <div className="sidebar-bottom"><span className="pro-pill">PRO EDITION</span><small>Self-hosted edition</small><small>Build 1.0.0</small></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><span className="breadcrumb">Online Test / </span><strong>{pageTitle(page, editing)}</strong></div><div className="top-actions"><span className="status-dot"/> Mode administrator <div className="avatar">A</div></div></header>
+      <header className="topbar"><div><span className="breadcrumb">Online Test / </span><strong>{pageTitle(page, editing)}</strong></div><div className="top-actions"><span className="status-dot"/> {authUser.name||authUser.email} <button className="small-button" onClick={logout}>Keluar</button><div className="avatar">A</div></div></header>
       <div className="content">
         {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")}>×</button></div>}
         {editing ? <ExamEditor exam={editing} onSave={saveExam} onCancel={() => setEditing(null)} /> :
@@ -73,7 +114,7 @@ export default function App() {
           <input ref={logoInput} hidden type="file" accept="image/*" onChange={e => uploadLogo(e.target.files?.[0])}/>
           <p className="hint">Perubahan tersimpan otomatis pada browser ini. Penyimpanan lintas perangkat memerlukan konfigurasi server dan database.</p>
         </section> :
-        page === "exams" ? <><div className="page-heading"><div><h1>Manajemen Ujian</h1><p>Buat, edit, dan publikasikan ujian sekolah.</p></div><button className="primary" onClick={newExam}>＋ Buat Ujian</button></div><ExamTable exams={exams} onEdit={setEditing} onPreview={startStudentView} onToggle={exam => setExams(old => old.map(e => e.id === exam.id ? {...e, published: !e.published} : e))} onDelete={exam => { if (confirm("Hapus ujian ini?")) setExams(old => old.filter(e => e.id !== exam.id)); }}/></> :
+        page === "exams" ? <><div className="page-heading"><div><h1>Manajemen Ujian</h1><p>Buat, edit, dan publikasikan ujian sekolah.</p></div><button className="primary" onClick={newExam}>＋ Buat Ujian</button></div><ExamTable exams={exams} onEdit={setEditing} onPreview={startStudentView} onToggle={togglePublished} onDelete={deleteRemoteExam}/></> :
         page === "take" && activeExam ? <TakeExam exam={activeExam} onCancel={() => { setActiveExam(null); setPage("exams"); }} onSubmit={submission => { setSubmissions(old => [submission, ...old]); setNotice("Jawaban peserta berhasil disimpan pada perangkat ini."); setActiveExam(null); setPage("results"); }} /> :
         page === "results" ? <section className="panel"><div className="panel-head"><div><h2>Hasil & Analitik</h2><p>Rekap pengumpulan yang tersimpan pada browser ini.</p></div></div>{submissions.length ? <div className="table-wrap"><table><thead><tr><th>Nama peserta</th><th>Ujian</th><th>Nilai</th><th>Waktu pengumpulan</th></tr></thead><tbody>{submissions.map(s=><tr key={s.id}><td><strong>{s.student}</strong></td><td>{exams.find(e=>e.id===s.examId)?.title || "Ujian dihapus"}</td><td><strong>{s.score}%</strong></td><td>{new Date(s.submittedAt).toLocaleString("id-ID")}</td></tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon">▥</div><h3>Belum ada hasil ujian</h3><p>Gunakan tombol Preview pada daftar ujian untuk mencoba alur peserta dan merekam pengumpulan.</p></div>}</section> :
         page === "settings" ? <section className="panel narrow"><h2>Pengaturan Sistem</h2><p>Versi mandiri Online Test Pro.</p><div className="setting-row"><div><strong>Status lisensi</strong><small>Fitur Pro tersedia pada edisi self-hosted ini.</small></div><span className="pro-pill">AKTIF</span></div><div className="setting-row"><div><strong>Penyimpanan</strong><small>Mode demo menggunakan penyimpanan browser.</small></div><span className="soft-pill">LOCAL</span></div><div className="setting-row"><div><strong>Integrasi eksternal</strong><small>Google OAuth, database, dan AI perlu kredensial deployment.</small></div><span className="soft-pill">SETUP</span></div></section> :
@@ -156,4 +197,10 @@ function TakeExam({ exam, onCancel, onSubmit }: { exam: Exam; onCancel: () => vo
     <div className="editor-footer"><button className="secondary" onClick={onCancel}>Batal</button><button className="primary" onClick={submit}>Kirim Jawaban</button></div>
     <p className="hint">Nilai otomatis hanya menghitung soal objektif dan jawaban singkat/numerik. Soal uraian perlu diperiksa guru. Ini mode demo lokal, bukan ujian aman berbasis server.</p>
   </section>;
+}
+
+export default function App(){
+ const path=window.location.pathname;
+ if(path.startsWith("/u/"))return <PublicExam slug={decodeURIComponent(path.slice(3).split("/")[0])}/>;
+ return <AdminApp/>;
 }
