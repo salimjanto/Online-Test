@@ -16,7 +16,12 @@ export default async function handler(req:VercelRequest,res:VercelResponse) {
       FROM exams e LEFT JOIN questions q ON q.exam_id=e.id WHERE e.id=$1 GROUP BY e.id`,[id]);
     return res.status(200).json({exam:r.rows[0]});
   }
-  const b=bodyObject(req),title=String(b.title||"").trim(),duration=Number(b.duration||60);
+  const b=bodyObject(req);
+  if(typeof b.published==="boolean" && b.questions===undefined){
+    await pool.query("UPDATE exams SET published=$1,updated_at=now() WHERE id=$2 AND school_id=$3",[b.published,id,user.schoolId]);
+    return res.status(200).json({ok:true});
+  }
+  const title=String(b.title||"").trim(),duration=Number(b.duration||60);
   if(!title||!Number.isInteger(duration)||duration<1||duration>600||!Array.isArray(b.questions)||b.questions.length>200)return res.status(400).json({error:"Data ujian tidak valid."});
   for(const q of b.questions){if(!q||typeof q.text!=="string"||!allowed.includes(q.type)||!Number.isFinite(Number(q.points))||Number(q.points)<=0)return res.status(400).json({error:"Ada data soal yang tidak valid."});}
   const client=await pool.connect();
