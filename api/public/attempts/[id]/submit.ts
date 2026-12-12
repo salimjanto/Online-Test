@@ -1,6 +1,6 @@
 import type { VercelRequest,VercelResponse } from "@vercel/node";
-import { pool } from "../../../../_lib/db";
-import { bodyObject,method } from "../../../../_lib/http";
+import { pool } from "../../../_lib/db";
+import { bodyObject,method } from "../../../_lib/http";
 function normalize(v:unknown):string{
  if(Array.isArray(v))return JSON.stringify(v.map(x=>String(x).trim().toLowerCase()).sort());
  if(v&&typeof v==="object")return JSON.stringify(v);
