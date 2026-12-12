@@ -35,14 +35,21 @@ function AdminApp() {
   useEffect(() => { localStorage.setItem(EXAM_KEY, JSON.stringify(exams)); }, [exams]);
   useEffect(() => { localStorage.setItem(SUBMISSION_KEY, JSON.stringify(submissions)); }, [submissions]);
   useEffect(() => {
+    if(!authUser||!remoteLoaded)return;
+    const timer=window.setTimeout(()=>{fetch("/api/school",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(brand)}).then(r=>{if(!r.ok)setNotice("Gagal menyimpan identitas sekolah ke database.");}).catch(()=>setNotice("Koneksi database terputus."));},700);
+    return ()=>window.clearTimeout(timer);
+  },[brand,authUser,remoteLoaded]);
+
+  useEffect(() => {
     let live=true;
     fetch("/api/auth/me").then(async r=>{if(!r.ok)throw new Error("signed out");return r.json();}).then(async d=>{
       if(!live)return;setAuthUser(d.user);
-      const [examResponse,schoolResponse]=await Promise.all([fetch("/api/exams"),fetch("/api/school")]);
-      if(!examResponse.ok||!schoolResponse.ok)throw new Error("remote load failed");
-      const ed=await examResponse.json(),sd=await schoolResponse.json();
+      const [examResponse,schoolResponse,resultResponse]=await Promise.all([fetch("/api/exams"),fetch("/api/school"),fetch("/api/results")]);
+      if(!examResponse.ok||!schoolResponse.ok||!resultResponse.ok)throw new Error("remote load failed");
+      const ed=await examResponse.json(),sd=await schoolResponse.json(),rd=await resultResponse.json();
       if(!live)return;
       setExams((ed.exams||[]).map((e:any)=>({...e,createdAt:e.createdAt||new Date().toISOString(),attempts:Number(e.attempts||0)})));
+      setSubmissions((rd.results||[]).map((r:any)=>({...r,answers:{}})));
       const school=sd.school;
       if(school)setBrand({schoolName:school.schoolName,appName:school.appName,logo:school.logo||"",accent:school.accent||"#2457a6"});
       setRemoteLoaded(true);
@@ -132,7 +139,7 @@ function pageTitle(page: string, editing: Exam | null) { return editing ? "Edito
 function Stat({label,value,icon}:{label:string;value:number;icon:string}) { return <div className="stat-card"><span className="stat-icon">{icon}</span><div><small>{label}</small><strong>{value}</strong></div></div>; }
 function ExamTable({exams,onEdit,onPreview,onToggle,onDelete}:{exams:Exam[];onEdit:(e:Exam)=>void;onPreview:(e:Exam)=>void;onToggle:(e:Exam)=>void;onDelete:(e:Exam)=>void}) {
   if (!exams.length) return <div className="panel empty-state"><h3>Belum ada ujian</h3><p>Buat ujian pertama untuk memulai.</p></div>;
-  return <div className="panel table-wrap"><table><thead><tr><th>Nama Ujian</th><th>Jumlah Soal</th><th>Durasi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{exams.map(e=><tr key={e.id}><td><strong>{e.title}</strong><small>{e.description || "Tanpa deskripsi"}</small></td><td>{e.questions.length} soal</td><td>{e.duration} menit</td><td><span className={e.published?"published":"draft"}>{e.published?"Dipublikasikan":"Draft"}</span></td><td><div className="actions"><button className="small-button" onClick={()=>onEdit(e)}>Edit</button><button className="small-button" onClick={()=>onPreview(e)}>Preview</button><button className="small-button" onClick={()=>onToggle(e)}>{e.published?"Nonaktifkan":"Publikasikan"}</button><button className="small-button" onClick={()=>onDelete(e)}>Hapus</button></div></td></tr>)}</tbody></table></div>;
+  return <div className="panel table-wrap"><table><thead><tr><th>Nama Ujian</th><th>Jumlah Soal</th><th>Durasi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{exams.map(e=><tr key={e.id}><td><strong>{e.title}</strong><small>{e.description || "Tanpa deskripsi"}</small></td><td>{e.questions.length} soal</td><td>{e.duration} menit</td><td><span className={e.published?"published":"draft"}>{e.published?"Dipublikasikan":"Draft"}</span></td><td><div className="actions"><button className="small-button" onClick={()=>onEdit(e)}>Edit</button><button className="small-button" onClick={()=>onPreview(e)}>Preview</button>{e.slug&&<button className="small-button" onClick={()=>window.open("/u/"+e.slug,"_blank","noopener,noreferrer")}>Link Publik</button>}<button className="small-button" onClick={()=>onToggle(e)}>{e.published?"Nonaktifkan":"Publikasikan"}</button><button className="small-button" onClick={()=>onDelete(e)}>Hapus</button></div></td></tr>)}</tbody></table></div>;
 }
 function ExamEditor({exam,onSave,onCancel}:{exam:Exam;onSave:(e:Exam)=>void;onCancel:()=>void}) {
   const [draft,setDraft] = useState<Exam>(exam);
