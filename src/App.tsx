@@ -87,7 +87,7 @@ export default function App() {
     </main>
   </div>;
 }
-function pageTitle(page: string, editing: Exam | null) { return editing ? "Editor Ujian" : ({dashboard:"Dashboard",exams:"Manajemen Ujian",branding:"Identitas Sekolah",results:"Hasil & Analitik",settings:"Pengaturan"} as Record<string,string>)[page] || "Dashboard"; }
+function pageTitle(page: string, editing: Exam | null) { return editing ? "Editor Ujian" : ({dashboard:"Dashboard",exams:"Manajemen Ujian",branding:"Identitas Sekolah",results:"Hasil & Analitik",settings:"Pengaturan",take:"Mode Peserta"} as Record<string,string>)[page] || "Dashboard"; }
 function Stat({label,value,icon}:{label:string;value:number;icon:string}) { return <div className="stat-card"><span className="stat-icon">{icon}</span><div><small>{label}</small><strong>{value}</strong></div></div>; }
 function ExamTable({exams,onEdit,onPreview,onToggle}:{exams:Exam[];onEdit:(e:Exam)=>void;onPreview:(e:Exam)=>void;onToggle:(e:Exam)=>void}) {
   if (!exams.length) return <div className="panel empty-state"><h3>Belum ada ujian</h3><p>Buat ujian pertama untuk memulai.</p></div>;
