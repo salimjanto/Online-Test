@@ -3,6 +3,8 @@ import type { Branding, Exam, Question, QuestionType } from "./types";
 
 const BRAND_KEY = "otp_branding_v1";
 const EXAM_KEY = "otp_exams_v1";
+const SUBMISSION_KEY = "otp_submissions_v1";
+type Submission = { id: string; examId: string; student: string; answers: Record<string, string | string[]>; score: number; submittedAt: string };
 const defaultBrand: Branding = { schoolName: "Nama Sekolah Anda", appName: "Online Test Pro", logo: "", accent: "#2457a6" };
 const sample: Exam[] = [{
   id: "demo-leadership", title: "Ujian Kepemimpinan", description: "Contoh ujian untuk demonstrasi sistem.", duration: 30,
@@ -18,7 +20,8 @@ const read = <T,>(key: string, fallback: T): T => { try { const v = localStorage
 export default function App() {
   const [brand, setBrand] = useState<Branding>(() => read(BRAND_KEY, defaultBrand));
   const [exams, setExams] = useState<Exam[]>(() => read(EXAM_KEY, sample));
-  const [page, setPage] = useState<"dashboard" | "exams" | "branding" | "results" | "settings">("dashboard");
+  const [submissions, setSubmissions] = useState<Submission[]>(() => read(SUBMISSION_KEY, []));
+  const [page, setPage] = useState<"dashboard" | "exams" | "branding" | "results" | "settings" | "take">("dashboard");
   const [activeExam, setActiveExam] = useState<Exam | null>(null);
   const [editing, setEditing] = useState<Exam | null>(null);
   const [notice, setNotice] = useState("");
@@ -26,6 +29,7 @@ export default function App() {
 
   useEffect(() => { localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); document.title = brand.appName; }, [brand]);
   useEffect(() => { localStorage.setItem(EXAM_KEY, JSON.stringify(exams)); }, [exams]);
+  useEffect(() => { localStorage.setItem(SUBMISSION_KEY, JSON.stringify(submissions)); }, [submissions]);
   const totalQuestions = useMemo(() => exams.reduce((n, e) => n + e.questions.length, 0), [exams]);
   const saveExam = (exam: Exam) => {
     setExams(old => old.some(e => e.id === exam.id) ? old.map(e => e.id === exam.id ? exam : e) : [exam, ...old]);
@@ -39,7 +43,7 @@ export default function App() {
     if (file.size > 2 * 1024 * 1024) { setNotice("Ukuran logo maksimal 2 MB."); return; }
     const reader = new FileReader(); reader.onload = () => updateBrand({ logo: String(reader.result) }); reader.readAsDataURL(file);
   };
-  const startStudentView = (exam: Exam) => { setActiveExam(exam); setPage("results"); };
+  const startStudentView = (exam: Exam) => { setActiveExam(exam); setPage("take"); };
 
   return <div className="app" style={{ "--accent": brand.accent } as React.CSSProperties}>
     <aside className="sidebar">
