@@ -5,7 +5,7 @@ Platform ujian digital mandiri untuk sekolah. Proyek ini merupakan implementasi 
 ## Fitur pada rilis awal
 - Dashboard administrasi responsif.
 - Membuat dan mengelola ujian.
-- Enam format soal awal: pilihan ganda, pilihan ganda kompleks, benar/salah, jawaban singkat, numerik, dan uraian.
+- Sembilan format soal: pilihan ganda, pilihan ganda kompleks, benar/salah, jawaban singkat, isian rumpang, numerik, menjodohkan, mengurutkan, dan uraian.
 - Pengaturan nama sekolah, nama aplikasi, logo, dan warna aksen.
 - Edisi self-hosted tanpa pengunci langganan aplikasi.
 - Mode peserta untuk mengerjakan ujian dari pratinjau admin.
