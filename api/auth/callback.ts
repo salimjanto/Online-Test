@@ -29,7 +29,8 @@ export default async function handler(req:VercelRequest,res:VercelResponse) {
     const profile=ticket.getPayload();
     if(!profile?.sub || !profile.email || !profile.email_verified) throw new Error("Akun Google belum terverifikasi.");
     const allowed=(process.env.ALLOWED_ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
-    if(allowed.length && !allowed.includes(profile.email.toLowerCase())) throw new Error("Email ini belum diizinkan menjadi administrator.");
+    if(!allowed.length) throw new Error("ALLOWED_ADMIN_EMAILS belum diatur. Tambahkan email administrator terlebih dahulu.");
+    if(!allowed.includes(profile.email.toLowerCase())) throw new Error("Email ini belum diizinkan menjadi administrator.");
     const clientDb=await pool.connect();
     try {
       await clientDb.query("BEGIN");
@@ -44,7 +45,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse) {
          VALUES($1,$2,$3,$4,$5)
          ON CONFLICT(google_sub) DO UPDATE SET email=EXCLUDED.email,display_name=EXCLUDED.display_name
          RETURNING id,email,display_name,role,school_id`,
-        [schoolId,profile.sub,profile.email,profile.name||profile.email,allowed.length?"owner":"teacher"]
+        [schoolId,profile.sub,profile.email,profile.name||profile.email,"owner"]
       );
       await clientDb.query("COMMIT");
       const u=userResult.rows[0];
