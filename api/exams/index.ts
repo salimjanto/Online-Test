@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { VercelRequest,VercelResponse } from "@vercel/node";
 import { pool } from "../_lib/db";
 import { requireUser } from "../_lib/auth";
@@ -30,7 +31,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse) {
     const duration=Number(body.duration||60), questions=cleanQuestions(body.questions);
     if(!title||title.length>180) return res.status(400).json({error:"Nama ujian wajib diisi (maksimal 180 karakter)."});
     if(!Number.isInteger(duration)||duration<1||duration>600) return res.status(400).json({error:"Durasi harus 1 sampai 600 menit."});
-    const slug=(title.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70)||"ujian")+"-"+crypto.randomUUID().slice(0,8);
+    const slug=(title.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70)||"ujian")+"-"+randomUUID().slice(0,8);
     const client=await pool.connect();
     try {
       await client.query("BEGIN");
