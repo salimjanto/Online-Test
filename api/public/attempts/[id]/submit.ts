@@ -25,7 +25,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
     total+=Number(q.points);
     const answer=(answers as Record<string,unknown>)[q.id]??null;
     let points=0;
-    if(q.type!=="essay" && normalize(answer)===normalize(q.answer_key))points=Number(q.points);
+    if(answer!==null && q.type!=="essay" && normalize(answer)===normalize(q.answer_key))points=Number(q.points);
     if(!expired && answer!==null)await client.query(
       `INSERT INTO responses(attempt_id,question_id,answer,awarded_points,graded_by)
        VALUES($1,$2,$3,$4,'server') ON CONFLICT(attempt_id,question_id) DO UPDATE SET answer=EXCLUDED.answer,awarded_points=EXCLUDED.awarded_points,updated_at=now()`,
