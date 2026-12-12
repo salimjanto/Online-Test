@@ -17,6 +17,7 @@ export interface Exam {
   createdAt: string;
   questions: Question[];
   attempts: number;
+  slug?: string;
 }
 export interface Branding {
   schoolName: string;
