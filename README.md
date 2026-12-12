@@ -94,6 +94,8 @@ Endpoint backend berada di direktori `api/`. Jangan mengarahkan endpoint `/api/*
 7. Server menyimpan tenggat waktu, jawaban, status, dan nilai ke PostgreSQL.
 8. Administrator melihat hasil pada menu Hasil & Analitik.
 
+Sebelum login, buka `/api/health` pada domain deployment. Endpoint ini memeriksa koneksi database dan keberadaan konfigurasi Google OAuth, session secret, serta daftar administrator. Nilai rahasia tidak pernah dikembalikan.
+
 ## Endpoint API utama
 
 | Endpoint | Fungsi |
